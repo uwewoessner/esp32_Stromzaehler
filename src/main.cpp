@@ -17,10 +17,15 @@
 
 HardwareSerial MySerial1(1);
 #define irPort MySerial1
+HardwareSerial MySerial2(2);
+#define irPort2 MySerial2
 #define IR_PORT_NAME "MySerial1"
 #define DEBUG_PORT Serial
 #define IRSerialRX 27
 #define IRSerialTX 26
+#define IRSerialRX2 32
+#define IRSerialTX2 33
+#include <sml.h>
 
 
 int commandNumber=0;
@@ -320,6 +325,7 @@ void setup() {
   DebugPrintf("Startup\n");
   
   irPort.begin(9600,SERIAL_8N1,IRSerialRX,IRSerialTX);
+  irPort2.begin(9600,SERIAL_8N1,IRSerialRX2,IRSerialTX2);
   
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
@@ -547,6 +553,172 @@ void parseOBIS(char *data, int OBISDataLength)
 
 char OBISData[200];
 int OBISDataLength = 0;
+
+// Structure to map OBIS codes to handler functions
+typedef struct {
+  const unsigned char OBIS[6];
+  void (*Handler)();
+} OBISHandler;
+
+// Variables to store decoded values
+float totalConsumption_kWh = 0.0;
+float totalFeedIn_kWh = 0.0;
+float currentPower_W = 0.0;
+float currentPower2_W = 0.0;
+
+float wtotalConsumption_kWh = 0.0;
+float wtotalFeedIn_kWh = 0.0;
+float wcurrentPower_W = 0.0;
+float wcurrentPower2_W = 0.0;
+
+// --- Handler Functions ---
+void handleConsumption() {
+  double val = 0;
+  smlOBISWh(val); // Parses Wh and converts/scales automatically
+  totalConsumption_kWh = val / 1000.0;
+  if(val!=0)
+  {
+      sprintf(numberString, "%f", totalConsumption_kWh);
+      client.publish(Zimmer"/Zaehler/ArbeitVerbrauch", numberString);
+      client.publish(Zimmer"/Zaehler/180", numberString);
+  }
+}
+
+void handleFeedIn() {
+  double val = 0;
+  smlOBISWh(val);
+  totalFeedIn_kWh = val / 1000.0;
+  
+  if(val!=0)
+    {
+      sprintf(numberString, "%f", totalFeedIn_kWh);
+      client.publish(Zimmer"/Zaehler/ArbeitEinspeisung", numberString);
+      client.publish(Zimmer"/Zaehler/280", numberString);
+    }
+}
+
+void handlePower() {
+  double val = 0;
+  smlOBISW(val); // Parses instantaneous power in Watts
+  currentPower_W = val;
+  if(val!=0)
+  {
+      sprintf(numberString, "%f", currentPower_W);
+      client.publish(Zimmer"/Zaehler/LeistungVerbrauch", numberString);
+      client.publish(Zimmer"/Zaehler/170", numberString);
+  }
+}
+
+void handlePower2() {
+  double val = 0;
+  smlOBISW(val); // Parses instantaneous power in Watts
+  currentPower2_W = val;
+  if(val!=0)
+  {
+      sprintf(numberString, "%f", currentPower2_W);
+      client.publish(Zimmer"/Zaehler/LeistungEinspeisung", numberString);
+      client.publish(Zimmer"/Zaehler/270", numberString);
+  }
+}
+
+void handlePower160() {
+  double val = 0;
+  smlOBISW(val); // Parses instantaneous power in Watts
+  currentPower_W = val;
+  if(val!=0)
+  {
+      sprintf(numberString, "%f", currentPower_W);
+      client.publish(Zimmer"/Zaehler/LeistungVerbrauch", numberString);
+      client.publish(Zimmer"/Zaehler/160", numberString);
+  }
+}
+
+// --- Handler Functions ---
+void whandleConsumption() {
+  double val = 0;
+  smlOBISWh(val); // Parses Wh and converts/scales automatically
+  totalConsumption_kWh = val / 1000.0;
+  if(val!=0)
+  {
+      sprintf(numberString, "%f", totalConsumption_kWh);
+      client.publish("Wohnung/Zaehler/ArbeitVerbrauch", numberString);
+      client.publish("Wohnung/Zaehler/180", numberString);
+  }
+}
+
+void whandleFeedIn() {
+  double val = 0;
+  smlOBISWh(val);
+  totalFeedIn_kWh = val / 1000.0;
+  
+  if(val!=0)
+    {
+      sprintf(numberString, "%f", totalFeedIn_kWh);
+      client.publish("Wohnung/Zaehler/ArbeitEinspeisung", numberString);
+      client.publish("Wohnung/Zaehler/280", numberString);
+    }
+}
+
+void whandlePower() {
+  double val = 0;
+  smlOBISW(val); // Parses instantaneous power in Watts
+  currentPower_W = val;
+  if(val!=0)
+  {
+      sprintf(numberString, "%f", currentPower_W);
+      client.publish("Wohnung/Zaehler/LeistungVerbrauch", numberString);
+      client.publish("Wohnung/Zaehler/170", numberString);
+  }
+}
+
+void whandlePower2() {
+  double val = 0;
+  smlOBISW(val); // Parses instantaneous power in Watts
+  currentPower2_W = val;
+  if(val!=0)
+  {
+      sprintf(numberString, "%f", currentPower2_W);
+      client.publish("Wohnung/Zaehler/LeistungEinspeisung", numberString);
+      client.publish("Wohnung/Zaehler/270", numberString);
+  }
+}
+
+void whandlePower160() {
+  double val = 0;
+  smlOBISW(val); // Parses instantaneous power in Watts
+  currentPower_W = val;
+  if(val!=0)
+  {
+      sprintf(numberString, "%f", currentPower_W);
+      client.publish("Wohnung/Zaehler/LeistungVerbrauch", numberString);
+      client.publish("Wohnung/Zaehler/160", numberString);
+  }
+}
+// --- OBIS Code Lookup Table for DZG Meters ---
+// Format: {A, B, C, D, E, F} -> e.g., 1-0:1.8.0*255 is {0x01, 0x00, 0x01, 0x08, 0x00, 0xff}
+OBISHandler OBISHandlers[] = {
+  {{0x01, 0x00, 0x01, 0x08, 0x00, 0xff}, &handleConsumption}, // 1.8.0: Total Energy Consumed (Bezug)
+  {{0x01, 0x00, 0x02, 0x08, 0x00, 0xff}, &handleFeedIn},      // 2.8.0: Total Energy Fed In (Einspeisung)
+  {{0x01, 0x00, 0x10, 0x07, 0x00, 0xff}, &handlePower},       // 16.7.0: Current Active Power (Wirkleistung)
+  {{0x01, 0x00, 0x01, 0x07, 0x00, 0xff}, &handlePower},       // 1.7.0: Alternative Power OBIS on some DZG firmware
+  {{0x01, 0x00, 0x02, 0x07, 0x00, 0xff}, &handlePower2},       // 2.7.0: Alternative Power OBIS on some DZG firmware
+  {{0x01, 0x00, 0x01, 0x06, 0x00, 0xff}, &handlePower160},       // 1.6.0: Alternative Power OBIS on some DZG firmware
+  {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, NULL}                // End marker
+};
+
+// --- OBIS Code Lookup Table for DZG Meters ---
+// Format: {A, B, C, D, E, F} -> e.g., 1-0:1.8.0*255 is {0x01, 0x00, 0x01, 0x08, 0x00, 0xff}
+OBISHandler WOBISHandlers[] = {
+  {{0x01, 0x00, 0x01, 0x08, 0x00, 0xff}, &whandleConsumption}, // 1.8.0: Total Energy Consumed (Bezug)
+  {{0x01, 0x00, 0x02, 0x08, 0x00, 0xff}, &whandleFeedIn},      // 2.8.0: Total Energy Fed In (Einspeisung)
+  {{0x01, 0x00, 0x10, 0x07, 0x00, 0xff}, &whandlePower},       // 16.7.0: Current Active Power (Wirkleistung)
+  {{0x01, 0x00, 0x01, 0x07, 0x00, 0xff}, &whandlePower},       // 1.7.0: Alternative Power OBIS on some DZG firmware
+  {{0x01, 0x00, 0x02, 0x07, 0x00, 0xff}, &whandlePower2},       // 2.7.0: Alternative Power OBIS on some DZG firmware
+  {{0x01, 0x00, 0x01, 0x06, 0x00, 0xff}, &whandlePower160},       // 1.6.0: Alternative Power OBIS on some DZG firmware
+  {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, NULL}                // End marker
+};
+
+
 void localLoop()
 {
   esp_task_wdt_reset(); // reset the watchdog
@@ -556,6 +728,7 @@ void localLoop()
   {
     DebugPrintf( "Wakeup\n");
     irPort.write("/?!\r\n"); //wakeup
+    irPort2.write("/?!\r\n"); //wakeup
     lastWake = now;
   }
   while (irPort.available()>0)
@@ -563,7 +736,38 @@ void localLoop()
     char buf[100];
     Serial.print( "available1\n");
     buf[0]=char(irPort.read());
-    if((buf[0] == '\r') ||(buf[0] == '\n'))
+    char incomingByte = buf[0];
+    sml_states_t currentState = smlState(incomingByte);
+
+    if (currentState == SML_START) {
+      // New SML message frame detected
+    } 
+    else if (currentState == SML_LISTEND) {
+      // Check if the current list entry matches one of our OBIS codes
+      for (int i = 0; OBISHandlers[i].Handler != NULL; i++) {
+        if (smlOBISCheck(OBISHandlers[i].OBIS)) {
+          OBISHandlers[i].Handler();
+        }
+      }
+    } 
+    else if (currentState == SML_FINAL) {
+      // Complete SML message verified with valid CRC checksum
+   /*   DebugPrintf("Total Consumption (1.8.0): ");
+      sprintf(numberString, "%f", totalConsumption_kWh);
+      DebugPrintf("%s", numberString);
+      DebugPrintf(" kWh");
+
+      DebugPrintf("Total Feed-in     (2.8.0): ");
+      sprintf(numberString, "%f", totalFeedIn_kWh);
+      DebugPrintf("%s", numberString);
+      DebugPrintf(" kWh");
+
+      DebugPrintf("Current Power    (16.7.0): ");
+      sprintf(numberString, "%f",  currentPower_W);
+      DebugPrintf("%s", numberString);
+      DebugPrintf(" W");*/
+    }
+    /*if((buf[0] == '\r') ||(buf[0] == '\n'))
     {
       if(OBISDataLength > 0)
       {
@@ -581,13 +785,57 @@ void localLoop()
         OBISData[OBISDataLength] = buf[0];
         OBISDataLength++;
       }
-    }
+    }*/
     
   Serial.print( "available2\n");
     if (WiFi.status() == WL_CONNECTED)
     {
     ArduinoOTA.handle();
     }
+  }
+  
+  
+  while (irPort2.available()>0)
+  {
+    char buf[100];
+    Serial.print( "available1\n");
+    buf[0]=char(irPort2.read());
+    char incomingByte = buf[0];
+    sml_states_t currentState = smlState(incomingByte);
+
+    if (currentState == SML_START) {
+      // New SML message frame detected
+    } 
+    else if (currentState == SML_LISTEND) {
+      // Check if the current list entry matches one of our OBIS codes
+      for (int i = 0; WOBISHandlers[i].Handler != NULL; i++) {
+        if (smlOBISCheck(WOBISHandlers[i].OBIS)) {
+          WOBISHandlers[i].Handler();
+        }
+      }
+    } 
+    else if (currentState == SML_FINAL) {
+      // Complete SML message verified with valid CRC checksum
+   /*   DebugPrintf("Total Consumption (1.8.0): ");
+      sprintf(numberString, "%f", totalConsumption_kWh);
+      DebugPrintf("%s", numberString);
+      DebugPrintf(" kWh");
+
+      DebugPrintf("Total Feed-in     (2.8.0): ");
+      sprintf(numberString, "%f", totalFeedIn_kWh);
+      DebugPrintf("%s", numberString);
+      DebugPrintf(" kWh");
+
+      DebugPrintf("Current Power    (16.7.0): ");
+      sprintf(numberString, "%f",  currentPower_W);
+      DebugPrintf("%s", numberString);
+      DebugPrintf(" W");*/
+    }
+    
+  if (WiFi.status() == WL_CONNECTED)
+  {
+  ArduinoOTA.handle();
+  }
   }
   
   if (WiFi.status() == WL_CONNECTED)
