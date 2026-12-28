@@ -576,7 +576,7 @@ void handleConsumption() {
   double val = 0;
   smlOBISWh(val); // Parses Wh and converts/scales automatically
   totalConsumption_kWh = val / 1000.0;
-  if(val!=0)
+  if(totalConsumption_kWh>2.0)
   {
       sprintf(numberString, "%f", totalConsumption_kWh);
       client.publish(Zimmer"/Zaehler/ArbeitVerbrauch", numberString);
@@ -589,7 +589,7 @@ void handleFeedIn() {
   smlOBISWh(val);
   totalFeedIn_kWh = val / 1000.0;
   
-  if(val!=0)
+  if(totalFeedIn_kWh>2.0)
     {
       sprintf(numberString, "%f", totalFeedIn_kWh);
       client.publish(Zimmer"/Zaehler/ArbeitEinspeisung", numberString);
@@ -637,10 +637,10 @@ void handlePower160() {
 void whandleConsumption() {
   double val = 0;
   smlOBISWh(val); // Parses Wh and converts/scales automatically
-  totalConsumption_kWh = val / 1000.0;
-  if(val!=0)
+  wtotalConsumption_kWh = val / 1000.0;
+  if(wtotalConsumption_kWh>2.0)
   {
-      sprintf(numberString, "%f", totalConsumption_kWh);
+      sprintf(numberString, "%f", wtotalConsumption_kWh);
       client.publish("Wohnung/Zaehler/ArbeitVerbrauch", numberString);
       client.publish("Wohnung/Zaehler/180", numberString);
   }
@@ -649,11 +649,11 @@ void whandleConsumption() {
 void whandleFeedIn() {
   double val = 0;
   smlOBISWh(val);
-  totalFeedIn_kWh = val / 1000.0;
+  wtotalFeedIn_kWh = val / 1000.0;
   
-  if(val!=0)
+  if(wtotalFeedIn_kWh>2.0)
     {
-      sprintf(numberString, "%f", totalFeedIn_kWh);
+      sprintf(numberString, "%f", wtotalFeedIn_kWh);
       client.publish("Wohnung/Zaehler/ArbeitEinspeisung", numberString);
       client.publish("Wohnung/Zaehler/280", numberString);
     }
